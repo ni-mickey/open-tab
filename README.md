@@ -141,8 +141,6 @@ Home · Sports · Celebrities · Creators · Entertainment · Technology · Busi
 
 Categories and subcategories are database-managed and can be created from the editorial desk.
 
-© 2026 Mickoryn. All rights reserved.
-
 ## Author
 
 Developed by Mickoryn
