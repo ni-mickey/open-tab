@@ -21,22 +21,7 @@ OPEN TAB is an international digital publication covering sports, celebrities, c
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local`.
 4. Add the dedicated OPEN TAB Supabase project URL and anon key when the project is ready.
-5. Run the SQL files in order in the Supabase SQL editor:
-   - `supabase/schema.sql`
-   - `supabase/migrations/20261118_open_tab_hardening.sql`
-   - `supabase/migrations/20261118_engagement_limits.sql`
-   - `supabase/migrations/20261118_editorial_audit.sql`
-   - `supabase/migrations/20261118_video_publication_policy.sql`
-   - `supabase/migrations/20261118_scheduled_publishing.sql`
-   - `supabase/migrations/20261118_article_image_alt.sql`
-   - `supabase/migrations/20261119_01_reader_role.sql`
-   - `supabase/migrations/20261119_02_reader_and_editorial_features.sql`
-   - `supabase/migrations/20261119_03_reader_video_library.sql`
-   - `supabase/migrations/20261119_04_contributor_profiles.sql`
-   - `supabase/migrations/20261119_05_photography_and_source_attribution.sql`
-   - `supabase/migrations/20261119_06_photo_license_urls.sql`
-   - `supabase/migrations/20261119_05_photography_and_source_attribution.sql`
-   - `supabase/migrations/20261120_01_advertising_sponsorships.sql`\n   - `supabase/migrations/20261122_01_open_tab_hourly_story_discovery.sql`\n   - `supabase/migrations/20261122_02_open_tab_hourly_ai_editorial_writer.sql`\n   - `supabase/migrations/20261122_03_open_tab_writer_three_runs_hourly.sql`
+5. Apply the SQL files in `supabase/migrations/` in ascending filename order. Before applying them to an existing project, compare the Supabase migration history and skip migrations that have already been applied. Do not replay migrations against production blindly.
 6. Run `supabase/tests/rls_smoke_test.sql` and complete identity-based tests for anon, author, editor and admin roles.
 7. Reader accounts are created at `/account` and receive the restricted `reader` role. Editorial staff accounts must be provisioned through a trusted administrator workflow and promoted to `author`, `editor` or `admin` only by a trusted owner; never expose staff role assignment to public clients. Promote the first administrator manually from the Supabase SQL editor.
 8. Run `npm run dev`.
@@ -49,9 +34,15 @@ Visit `/admin`. Staff self-registration is disabled; editorial staff sign in wit
 - **Editors:** manage stories, video library, creators, dynamic departments, media, comment moderation, newsroom analytics and an administrator-only audit trail.
 - **Administrators:** all editor capabilities plus newsletter audience access.
 
-The dashboard supports article creation/editing, Markdown article bodies, admin-only publishing/scheduling, homepage placement flags (breaking news, story of the day, editor’s pick, weekend read and OPEN TAB Original), SEO fields, video/podcast records and transcripts, creator profiles, hierarchical categories, image uploads, comment moderation, newsletter audience management and database-backed headline/view counts. The protected `/admin/desk` adds writer assignments, due dates, reporting sources, public corrections, poll creation, scheduled-story overview, contributor output and article revision history.\n\n- **Automated newsroom:** hourly RSS discovery gathers international story leads; a protected Gemini-powered editorial writer runs three times per hour and turns eligible leads into attributed original drafts for editor review. Approved stories can then be published or scheduled through the normal editorial workflow.
+The dashboard supports article creation/editing, Markdown article bodies, admin-only publishing/scheduling, homepage placement flags (breaking news, story of the day, editor’s pick, weekend read and OPEN TAB Original), SEO fields, video/podcast records and transcripts, creator profiles, hierarchical categories, image uploads, comment moderation, newsletter audience management and database-backed headline/view counts. The protected `/admin/desk` adds writer assignments, due dates, reporting sources, public corrections, poll creation, scheduled-story overview, contributor output and article revision history.
 
-## Reader experience\n\nReader accounts can save articles, follow categories and creators, react to stories, vote in editorial polls, maintain a video Watch Later queue and view recently watched videos and notifications. Story pages include estimated reading time, adjustable text size, sharing, related stories and public corrections. OPEN TAB includes a breaking-news strip, curated homepage sections, trending stories, weekend reads, topic pages, creator/contributor profiles, video and podcast destinations, dark/light reading mode and an installable offline shell.\n\n## Media storage
+- **Automated newsroom:** hourly RSS discovery gathers international story leads. The protected Gemini-powered writer processes one fresh lead per hour at 10 minutes past the hour (UTC), checks the primary source and seeks independent publisher corroboration, and publishes only eligible low-risk stories with source attribution. High-risk or insufficiently corroborated stories remain in editorial review. WATCH publishing runs hourly at five minutes past the hour (UTC), and the daily publishing-health audit runs at 18:00 EAT. Temporary Gemini quota or availability errors can delay a story; the system must never publish an unverified article just to meet the daily target.
+
+## Reader experience
+
+Reader accounts can save articles, follow categories and creators, react to stories, vote in editorial polls, maintain a video Watch Later queue and view recently watched videos and notifications. Story pages include estimated reading time, adjustable text size, sharing, related stories and public corrections. OPEN TAB includes a breaking-news strip, curated homepage sections, trending stories, weekend reads, topic pages, creator/contributor profiles, video and podcast destinations, dark/light reading mode and an installable offline shell.
+
+## Media storage
 
 The hardening migration creates a public-read `open-tab-media` bucket with an 8 MB image limit and an allowlist of image MIME types. Only editor/admin roles can upload, update or delete media. The browser uses the Supabase anon key and the database role policies; never put a service-role key in client-side code. Stories and videos can be scheduled from the CMS. The scheduler migration attempts to register a one-minute Supabase Cron job; verify that `open-tab-publish-scheduled-content` exists after migration, or configure `public.publish_scheduled_content()` to run every minute in Supabase Cron.
 
