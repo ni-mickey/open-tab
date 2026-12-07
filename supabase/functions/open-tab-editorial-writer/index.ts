@@ -81,24 +81,35 @@ function uniqueSources(candidate: any): Array<{title:string,url:string}> {
 }
 async function groundedJson(apiKey: string, prompt: string): Promise<{data:any,sources:Array<{title:string,url:string}>}> {
   // Free-tier-safe mode: text generation only. No Google Search grounding tool.
-  // A 429 is returned immediately; the hourly scheduler provides a slow retry cadence.
+  // Do not retry quota errors. Retry one transient provider overload/timeout only.
   const model = "gemini-3.5-flash-lite";
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent", {
-    method:"POST",
-    headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
-    body:JSON.stringify({
-      contents:[{parts:[{text:prompt}]}],
-      generationConfig:{temperature:0.25,responseMimeType:"application/json"}
-    }),
-    signal:AbortSignal.timeout(35000)
-  });
-  const payload = await response.json();
-  if (!response.ok) {
+  let response: Response | null = null;
+  let payload: any = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
+      body:JSON.stringify({
+        contents:[{parts:[{text:prompt}]}],
+        generationConfig:{temperature:0.25,responseMimeType:"application/json"}
+      }),
+      signal:AbortSignal.timeout(35000)
+    });
+    payload = await response.json();
+    if (response.ok) break;
+    if ((response.status === 503 || response.status === 504) && attempt === 0) {
+      console.warn("Gemini temporarily unavailable; retrying once after backoff", model, response.status);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      continue;
+    }
     const detail = JSON.stringify(payload).slice(0,500);
     if (response.status === 429) {
-      throw new Error("Gemini quota/rate limit (HTTP 429) on "+model+". No rapid fallback or retry was attempted. "+detail);
+      throw new Error("Gemini quota/rate limit (HTTP 429) on "+model+". No retry was attempted. "+detail);
     }
     throw new Error("Gemini HTTP "+response.status+" on "+model+": "+detail);
+  }
+  if (!response?.ok) {
+    throw new Error("Gemini request did not complete successfully on "+model);
   }
   const candidate = payload?.candidates?.[0];
   const raw = candidate?.content?.parts?.map((part:any)=>part.text ?? "").join("") ?? "";
@@ -223,7 +234,7 @@ async function generateArticle(apiKey: string, lead: any, material: string, corr
 async function runWriter(url: string, serviceKey: string, geminiKey: string, requestedLeadId?: string) {
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" };
   const query = new URL(url + "/rest/v1/editorial_story_leads");
-  const leadParams=new URLSearchParams({select:"id,headline,source_name,source_url,source_published_at,region,status",status:"eq.new",source_published_at:"gte."+new Date(Date.now()-36*60*60*1000).toISOString(),order:"source_published_at.desc",limit:"1"});
+  const leadParams=new URLSearchParams({select:"id,headline,source_name,source_url,source_published_at,region,status",status:"eq.new",source_published_at:"gte."+new Date(Date.now()-36*60*60*1000).toISOString(),order:"source_published_at.asc",limit:"1"});
   if(requestedLeadId)leadParams.set("id","eq."+requestedLeadId);
   query.search=leadParams.toString();
   const leadResponse = await fetch(query, { headers });
