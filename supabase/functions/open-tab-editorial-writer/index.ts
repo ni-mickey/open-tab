@@ -83,8 +83,9 @@ async function groundedJson(apiKey: string, prompt: string): Promise<{data:any,s
   // Generation uses the low-cost model first and a current Flash fallback only
   // for transient overload, unavailable-model, or quota responses.
   const primaryModel = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-3.5-flash-lite";
-  const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL")?.trim() || "gemini-3.8-flash";
-  const models = [...new Set([primaryModel, fallbackModel].filter(Boolean))];
+  const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL")?.trim() || "gemini-3.6-flash";
+  const lastResortModel = Deno.env.get("GEMINI_LAST_RESORT_MODEL")?.trim() || "gemini-3.8-flash";
+  const models = [...new Set([primaryModel, fallbackModel, lastResortModel].filter(Boolean))];
   const failures: string[] = [];
 
   for (const model of models) {
