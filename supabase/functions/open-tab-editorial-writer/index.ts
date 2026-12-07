@@ -283,7 +283,7 @@ async function runWriter(url: string, serviceKey: string, geminiKey: string, req
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" };
   const query = new URL(url + "/rest/v1/editorial_story_leads");
   const leadParams=new URLSearchParams({select:"id,headline,source_name,source_url,source_published_at,region,status",status:"eq.new",source_published_at:"gte."+new Date(Date.now()-36*60*60*1000).toISOString(),updated_at:"lt."+new Date(Date.now()-30*60*1000).toISOString(),order:"updated_at.asc",limit:"1"});
-  if(requestedLeadId)leadParams.set("id","eq."+requestedLeadId);
+  if(requestedLeadId){leadParams.set("id","eq."+requestedLeadId);leadParams.delete("updated_at");}
   query.search=leadParams.toString();
   const leadResponse = await fetch(query, { headers });
   if (!leadResponse.ok) throw new Error("Could not load editorial leads: " + leadResponse.status);
